@@ -1,0 +1,30 @@
+name: Install Vox with Homebrew
+on:
+  push:
+    branches: [main]
+    paths: ['Formula/vox.rb', '.github/workflows/vox.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - name: Install published formula on Apple Silicon
+        run: |
+          test "$(uname -m)" = arm64
+          brew tap wtfsayo/tap
+          test "$(git -C "$(brew --repository wtfsayo/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
+          if brew help trust >/dev/null 2>&1; then brew trust --formula wtfsayo/tap/vox; fi
+          brew install wtfsayo/tap/vox
+          brew test wtfsayo/tap/vox
+      - name: Transcribe speech from a fresh cache
+        run: |
+          export VOX_HOME="$RUNNER_TEMP/vox-cache"
+          vox fetch --language en --model tinyasr
+          say -v Samantha -o sample.aiff 'The quick brown fox jumps over the lazy dog.'
+          vox sample.aiff -m tinyasr --offline -o - | grep -i 'fox'
