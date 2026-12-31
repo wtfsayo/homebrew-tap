@@ -1,45 +1,72 @@
 # Vox
 
-Transcribe a recording on an Apple Silicon Mac. Give Vox a file and a language. It chooses a local speech model, downloads the missing files, and writes a transcript beside the recording. No API key or audio upload.
+Record a meeting or transcribe a file on an Apple Silicon Mac. Vox runs locally and downloads only the models you use. It has routes for 127 languages and regional varieties, including the [70 most spoken languages by total speakers](https://www.ethnologue.com/insights/ethnologue200/). No API key or audio upload.
 
 ```sh
 brew install wtfsayo/tap/vox
 vox doctor
-vox interview.m4a                 # writes interview.txt
+vox                               # record a meeting, then press Enter
+vox interview.m4a -l es           # writes interview.txt
 ```
 
 Requires **macOS 15 or newer** and native arm64 [Homebrew](https://brew.sh/). Homebrew installs FFmpeg, Python 3.12 and the Python dependencies in an isolated environment. The release includes a precompiled TinyASR library. You don't need Rust. To update, run `brew update` then `brew upgrade wtfsayo/tap/vox`.
 
-## First recording
+## Record a meeting
+
+In an interactive terminal, `vox` starts `vox record`. Get consent first. Vox records your Mac's default microphone and system audio together. System audio includes other apps and notifications. Use headphones to keep speaker audio out of the microphone.
+
+```sh
+vox record --source mic -l ja --mode fast
+vox record --source system -l auto
+vox record --source both -l fr --mode quality --duration 60 --json
+```
+
+Select your microphone in **System Settings > Sound > Input** before starting. `--source mic` needs only microphone access. `--source system` uses an [audio-only Core Audio tap](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) for sound playing on the Mac. It doesn't need microphone or screen access. The default needs both audio permissions.
+
+If macOS asks, allow **Microphone** and **System Audio Recording Only** for the app running Vox. Leave screen capture off. Apple [groups the audio-only control with screen recording](https://support.apple.com/guide/mac-help/control-access-screen-system-audio-recording-mchld6aa7d23/mac) in Privacy & Security. Run `vox doctor` to check the microphone. macOS checks playback access when the tap starts.
+
+Wait for the recording message, then press Enter to stop. Vox saves `meeting.wav` and transcribes it to `meeting.txt` in a private session folder under `~/.local/share/vox/recordings/`. A new session never overwrites an earlier one. The audio stays there until you delete it, even if transcription fails. `-o` changes the transcript destination, not the audio location. JSON returns the recording path and transcript instead of creating a text file.
+
+Bare `vox` won't record from a pipe. Use `vox -` to transcribe piped media. For scripts or JSON, use `vox record --duration SECONDS` (up to 86400). `--dry-run` checks the plan without opening devices. Model downloads start after recording stops. To work offline, fetch your chosen route beforehand.
+
+## Choose a language and mode
 
 ```sh
 vox interview.m4a --dry-run       # inspect the download without fetching it
-vox talk.mp4 -l hinglish          # use the Hindi pack for mixed Hindi and English
-vox lecture.wav -l auto           # ask Whisper to detect the language
-vox note.mp3 -l fr -o -           # print text instead of writing a file
-vox languages                     # language names, codes and default engines
+vox talk.mp4 -l Spanish --mode fast
+vox lecture.wav -l fr --mode quality
+vox note.mp3 -l auto -o -         # detect language and print the transcript
+vox languages --ranked            # ranks 1–70, names, codes and engines
+vox languages --ranked --mode fast --json
+vox languages                     # full catalog
 ```
 
-English is the default, not automatic detection. Use `-l` when you know the language. For a short English clip, `vox note.mp3 -m tinyasr` downloads about 36 MB instead of 2.51 GB for Parakeet. These are model downloads, separate from the Homebrew install.
+Use `-l` with a language name, short code or ISO 639-3 code. The default is English. `-l auto` uses Whisper for detection regardless of mode. With no mode, Vox uses the usual route for the language.
+
+- `--mode fast` prefers a small TinyASR pack. For English, that's about 36 MB.
+- `--mode quality` prefers [Parakeet v3](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3) for its 25 languages. It detects speech automatically and can't force the requested language. The mode doesn't guarantee a more accurate transcript.
+- When the preferred model doesn't cover a language, Vox keeps its usual route. For example, Japanese uses TinyASR and Swahili uses Omnilingual in either mode. Check `engine` and `note` in JSON. To require a particular engine, use `-m` instead of `--mode`.
+
+These downloads are separate from the Homebrew install:
 
 | Language or override | Engine | First download |
 | --- | --- | ---: |
 | English | Parakeet v3, MLX | 2.51 GB |
-| Hindi or Hinglish | TinyASR, arm64 CPU | 34.5 MB |
+| English with `--mode fast` | TinyASR, arm64 CPU | 36 MB |
 | `-l auto` | Whisper large-v3 Turbo, MLX | 1.61 GB |
 | `-m whisper-tiny` | Whisper tiny.en, MLX | 74 MB |
 | `-m whisper-cpu` | Whisper tiny.en, whisper.cpp | 78 MB |
 | `-m qwen` | Qwen3-ASR 0.6B, MLX | 713 MB |
 | `-m omni` | Omnilingual ASR, ONNX CPU | 328 MB |
 
-`whisper-cpu` is optional and needs `brew install whisper.cpp`. Not every engine accepts every language. `vox languages --json` lists 127 routes, including the [Ethnologue 2026 top 70](https://www.ethnologue.com/insights/ethnologue200/). Read `note` for dialects that share a broader model. A route is not an accuracy guarantee. Check names, numbers and language switches against the recording.
+`whisper-cpu` is optional and needs `brew install whisper.cpp`. The ranking follows Ethnologue's 2026 list and counts first- and second-language speakers. A speech sample produced text for each of the 70 default routes. Only 48 had reference transcripts for scoring. Some regional varieties share a broader language model. Hakka recognition was poor on the sample. Check names, numbers and language switches against the audio.
 
 ## Prepare for offline use
 
 ```sh
-vox fetch -l hi --dry-run --json
-vox fetch -l hi
-vox meeting.wav -l hi --offline
+vox fetch -l pt --mode fast --dry-run --json
+vox fetch -l pt --mode fast
+vox meeting.wav -l pt --mode fast --offline
 vox models --json
 ```
 
@@ -51,8 +78,8 @@ For YouTube, download the original audio first, without subtitles. For example, 
 
 ```sh
 yt-dlp --ignore-config --no-playlist --no-write-subs --no-write-auto-subs \
-  -f 'bestaudio[language^=hi][language!*=dubbed]' -x --audio-format wav -o 'talk.%(ext)s' "$URL"
-vox talk.wav -l hi
+  -f 'bestaudio[language^=ja][language!*=dubbed]' -x --audio-format wav -o 'talk.%(ext)s' "$URL"
+vox talk.wav -l ja
 ```
 
 If the source doesn't label its audio, inspect `yt-dlp -F "$URL"` and select the original track by ID.
@@ -62,7 +89,7 @@ If the source doesn't label its audio, inspect `yt-dlp -F "$URL"` and select the
 ```sh
 vox help --all --json
 vox interview.m4a --json --fields language,engine,transcript
-vox - -l hi --offline --json < meeting.wav
+vox - -l sw --offline --json < meeting.wav
 vox transcribe interview.m4a --json -o edited.txt
 ```
 
@@ -73,7 +100,7 @@ vox transcribe interview.m4a --json -o edited.txt
 
 ## Reproduce a benchmark
 
-Download the [release archive](https://github.com/wtfsayo/homebrew-tap/releases/latest), unpack it, and run these commands from its directory. Use `python3.12` from the Homebrew install. The default example synthesizes one English sentence with the macOS Samantha voice.
+Download the [release archive](https://github.com/wtfsayo/vox/releases/latest), unpack it, and run these commands from its directory. Use `python3.12` from the Homebrew install. The default example synthesizes one English sentence with the macOS Samantha voice.
 
 ```sh
 vox fetch -m tinyasr
@@ -92,7 +119,7 @@ The SQLite database stores audio and reference hashes, runtime and hardware deta
 
 ## Build from source
 
-The source archive includes the arm64 library. From the unpacked source directory, with FFmpeg and Python 3.12 installed:
+From the repository root or unpacked source directory, with FFmpeg and Python 3.12 installed:
 
 ```sh
 python3.12 -m venv .venv
@@ -102,7 +129,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m unittest discover -s tests
 ```
 
-Only maintainers rebuilding the native library need a Rust compiler supporting the 2024 edition. Run `python3.12 -m tools.build_native` before building the wheel. The build fetches pinned upstream sources, checks their Git blob IDs and targets macOS 15 arm64.
+The source archive includes both native binaries. To rebuild the recorder with Xcode Command Line Tools, run `python3.12 -m tools.build_capture`. Only maintainers rebuilding TinyASR need a Rust compiler supporting the 2024 edition. Run `python3.12 -m tools.build_native` before building the wheel. The build fetches pinned upstream sources, checks their Git blob IDs and targets macOS 15 arm64.
 
 ## License
 

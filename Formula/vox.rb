@@ -1,11 +1,10 @@
 class Vox < Formula
   desc "Transcribe speech locally on Apple Silicon with on-demand language packs"
-  homepage "https://github.com/wtfsayo/homebrew-tap#vox"
-  url "https://github.com/wtfsayo/homebrew-tap/releases/download/vox-v0.2.0/vox-0.2.0-macos-arm64.tar.gz"
-  version "0.2.0"
-  sha256 "1209d5b825bfc2f2b4a82040bc10ee787d44acd5bae49b3639a9aac5f1d96fae"
+  homepage "https://github.com/wtfsayo/vox"
+  url "https://github.com/wtfsayo/vox/releases/download/v0.3.0/vox-0.3.0-macos-arm64.tar.gz"
+  version "0.3.0"
+  sha256 "57ceec3aa17dc1dded73776ed3cccf82fc5117f47be85ec1e2227b733c5a97ee"
   license all_of: ["MIT", "Apache-2.0"]
-  revision 1
 
   depends_on arch: :arm64
   depends_on "ffmpeg"
@@ -35,9 +34,15 @@ class Vox < Formula
   test do
     ENV["VOX_HOME"] = testpath/"empty-cache"
     assert_equal version.to_s, shell_output("#{bin}/vox --version").strip
-    plan = JSON.parse(shell_output("#{bin}/vox fetch -l hinglish --dry-run --json"))
-    assert_equal "tinyasr", plan.fetch("engine")
-    assert_equal "hi-mr-ur", plan.dig("model", "pack")
+    %w[fast quality].each do |mode|
+      rows = JSON.parse(shell_output("#{bin}/vox languages --ranked --mode #{mode} --json")).fetch("languages")
+      assert_equal (1..70).to_a, rows.map { |row| row.fetch("rank") }
+      assert_equal 70, rows.map { |row| row.fetch("iso3") }.uniq.size
+    end
+    plan = JSON.parse(shell_output("#{bin}/vox record -l es --mode fast --dry-run --json"))
+    assert_equal "both", plan.fetch("source")
+    assert_equal "en-es-it-pt", plan.dig("model", "pack")
+    assert_predicate libexec/"lib/python3.12/site-packages/vox/lib/vox-capture", :executable?
     refute_path_exists testpath/"empty-cache"
     system libexec/"bin/python", "-c", "from vox.doctor import _native; assert _native()"
   end

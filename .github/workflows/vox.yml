@@ -25,6 +25,6 @@ jobs:
       - name: Transcribe speech from a fresh cache
         run: |
           export VOX_HOME="$RUNNER_TEMP/vox-cache"
-          vox fetch --language en --model tinyasr
+          vox fetch --language en --mode fast
           say -v Samantha -o sample.aiff 'The quick brown fox jumps over the lazy dog.'
-          vox sample.aiff -m tinyasr --offline -o - | grep -i 'fox'
+          vox sample.aiff --mode fast --offline -o - | grep -i 'fox'
