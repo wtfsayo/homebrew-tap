@@ -1,20 +1,20 @@
 class Vox < Formula
   desc "Record meetings and transcribe speech locally with on-demand language packs"
   homepage "https://github.com/wtfsayo/vox"
-  version "0.4.0"
+  version "0.5.0"
   license all_of: ["MIT", "Apache-2.0"]
 
   on_arm do
-    url "https://github.com/wtfsayo/vox/releases/download/v0.4.0/vox-0.4.0-macos-arm64.tar.gz"
-    sha256 "16da47b331ead259c7408ed1e87bea632e4fdfe7097e8d6359a44f12f45f90e5"
+    url "https://github.com/wtfsayo/vox/releases/download/v0.5.0/vox-0.5.0-macos-arm64.tar.gz"
+    sha256 "55a38077b299b5bf922fbb5c8a5bc44ec8e3932291ee1cc5d3264bbe5c523ad3"
 
     depends_on "ffmpeg"
     depends_on "python@3.12"
   end
 
   on_intel do
-    url "https://github.com/wtfsayo/vox/releases/download/v0.4.0/vox-0.4.0-macos-amd64.tar.gz"
-    sha256 "f8d1f143af918cb9f31c877618d18cfd65cbe99a60e74d7842366db83ca4e9f5"
+    url "https://github.com/wtfsayo/vox/releases/download/v0.5.0/vox-0.5.0-macos-amd64.tar.gz"
+    sha256 "9cbb7fdefe69fc0baad21dd6bbcd83f50d722bdb1b13e8c84ea7b89e92a6d8f1"
 
     # Homebrew no longer bottles Python or FFmpeg for Intel Macs.
     resource "python" do
