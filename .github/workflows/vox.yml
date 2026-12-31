@@ -8,15 +8,18 @@ permissions:
   contents: read
 jobs:
   install:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_ANALYTICS: '1'
     steps:
-      - name: Install published formula on Apple Silicon
+      - name: Install published formula
         run: |
-          test "$(uname -m)" = arm64
           brew tap wtfsayo/tap
           test "$(git -C "$(brew --repository wtfsayo/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
           if brew help trust >/dev/null 2>&1; then brew trust --formula wtfsayo/tap/vox; fi
